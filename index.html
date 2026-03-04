@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mega Simulador Matemáticas - II BGU</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    <style>
+        body { background-color: #f1f5f9; font-family: 'Inter', sans-serif; }
+        .katex { font-size: 1.1em !important; }
+        .option-card {
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border: 2px solid #e2e8f0;
+        }
+        .option-card:hover:not(.disabled) {
+            border-color: #3b82f6;
+            background-color: #f8fafc;
+        }
+        .selected-correct { border-color: #10b981 !important; background-color: #ecfdf5 !important; }
+        .selected-incorrect { border-color: #ef4444 !important; background-color: #fef2f2 !important; }
+        .progress-bar { transition: width 0.4s ease-in-out; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <!-- Header -->
+        <div class="bg-white rounded-2xl shadow-sm p-6 mb-6 flex flex-col md:flex-row justify-between items-center border-b-4 border-blue-600">
+            <div>
+                <h1 class="text-xl font-black text-gray-800 uppercase text-center md:text-left">U.E. "Del Pacífico"</h1>
+                <p class="text-blue-600 font-medium text-sm text-center md:text-left">Cuestionario de Refuerzo - 50 Preguntas</p>
+            </div>
+            <div class="mt-4 md:mt-0 flex gap-4">
+                <div class="text-center">
+                    <p class="text-xs text-gray-400 uppercase font-bold">Aciertos</p>
+                    <p id="score-val" class="text-xl font-bold text-green-600">0</p>
+                </div>
+                <div class="text-center border-l pl-4">
+                    <p class="text-xs text-gray-400 uppercase font-bold">Errores</p>
+                    <p id="error-val" class="text-xl font-bold text-red-600">0</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress -->
+        <div class="w-full bg-gray-200 rounded-full h-2.5 mb-6">
+            <div id="progress-fill" class="bg-blue-600 h-2.5 rounded-full progress-bar" style="width: 2%"></div>
+        </div>
+
+        <!-- Main Content -->
+        <div id="quiz-box" class="bg-white rounded-3xl shadow-xl p-6 md:p-10">
+            <div id="question-header" class="mb-6">
+                <span id="category-tag" class="bg-blue-100 text-blue-700 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest">Tema</span>
+                <h2 id="question-text" class="text-xl md:text-2xl font-semibold text-gray-800 mt-4 leading-relaxed">Cargando pregunta...</h2>
+            </div>
+
+            <div id="options-container" class="grid grid-cols-1 gap-4 mb-8">
+                <!-- Opciones -->
+            </div>
+
+            <div id="feedback" class="hidden p-4 rounded-xl mb-6 text-sm font-medium"></div>
+
+            <button id="btn-next" onclick="nextQuestion()" class="hidden w-full bg-gray-900 text-white font-bold py-4 rounded-xl hover:bg-black transition-all">
+                Siguiente Reactivo
+            </button>
+        </div>
+
+        <!-- Results (Hidden by default) -->
+        <div id="results-box" class="hidden bg-white rounded-3xl shadow-xl p-10 text-center">
+            <h2 class="text-3xl font-bold text-gray-800">Evaluación Finalizada</h2>
+            <div id="final-percent" class="text-7xl font-black text-blue-600 my-6">0%</div>
+            <p id="final-status" class="text-lg text-gray-600 mb-8"></p>
+            <button onclick="location.reload()" class="bg-blue-600 text-white px-8 py-3 rounded-full font-bold shadow-lg hover:bg-blue-700">Intentar de nuevo</button>
+        </div>
+    </div>
+
+    <script>
+        const bank = [
+            // --- SUCESIONES Y SERIES (1-10) ---
+            { c: "Sucesiones", q: "¿Cuál es el término general de una progresión aritmética?", o: ["$a_n = a_1 + (n-1)d$", "$a_n = a_1 \\cdot r^{n-1}$", "$a_n = n^2$", "$a_n = a_1 + d$"], a: 0, h: "La diferencia d se suma (n-1) veces al primer término." },
+            { c: "Sucesiones", q: "En la sucesión 2, 5, 8, 11... ¿Cuál es la diferencia $d$?", o: ["2", "3", "5", "1"], a: 1, h: "Resta términos consecutivos: $5 - 2 = 3$." },
+            { c: "Sucesiones", q: "Calcule el 5to término de $a_n = 3n - 1$:", o: ["12", "14", "15", "16"], a: 1, h: "$3(5) - 1 = 14$." },
+            { c: "Sucesiones", q: "Suma de los primeros 10 números naturales (Aritmética):", o: ["45", "50", "55", "60"], a: 2, h: "Fórmula $S_n = \\frac{n(a_1 + a_n)}{2} = \\frac{10(1+10)}{2} = 55$." },
+            { c: "Sucesiones", q: "¿Qué caracteriza a una sucesión geométrica?", o: ["Suma constante", "Resta constante", "Multiplicación por una razón $r$", "No tiene orden"], a: 2, h: "Cada término se obtiene multiplicando el anterior por $r$." },
+            { c: "Sucesiones", q: "Si $a_1=2$ y $r=3$, el tercer término es:", o: ["6", "12", "18", "5"], a: 2, h: "$2 \\cdot 3 \\cdot 3 = 18$." },
+            { c: "Sucesiones", q: "¿Qué es una sucesión convergente?", o: ["La que tiende al infinito", "La que tiende a un número real específico", "La que no tiene límite", "La que siempre es cero"], a: 1, h: "Sus términos se acercan cada vez más a un valor fijo." },
+            { c: "Sucesiones", q: "Término general de $5, 10, 20, 40$...", o: ["$a_n = 5 \\cdot 2^{n-1}$", "$a_n = 5n$", "$a_n = 5 + 5n$", "$a_n = 2^n$"], a: 0, h: "Es geométrica con $a_1=5$ y $r=2$." },
+            { c: "Sucesiones", q: "¿Cuál es el valor de $d$ si $a_1=10$ y $a_2=7$?", o: ["3", "-3", "17", "0"], a: 1, h: "$7 - 10 = -3$." },
+            { c: "Sucesiones", q: "Teoría: Una sucesión es infinita si...", o: ["Tiene 100 términos", "No tiene un último término", "Empieza en cero", "Es muy grande"], a: 1, h: "El dominio es el conjunto de todos los números enteros positivos." },
+
+            // --- LÍMITES (11-20) ---
+            { c: "Límites", q: "Calcule $\\lim_{x \\to 3} (2x + 4)$:", o: ["6", "8", "10", "12"], a: 2, h: "$2(3) + 4 = 6 + 4 = 10$." },
+            { c: "Límites", q: "Calcule $\\lim_{x \\to \\infty} \\frac{5}{x}$:", o: ["5", "$\\infty$", "0", "1"], a: 2, h: "Cualquier número dividido para algo que crece al infinito tiende a cero." },
+            { c: "Límites", q: "Evalúe $\\lim_{x \\to 2} \\frac{x^2 - 4}{x - 2}$:", o: ["0", "2", "4", "Indefinido"], a: 2, h: "Factorice $(x-2)(x+2)$. Cancele $(x-2)$ y queda $x+2 = 2+2=4$." },
+            { c: "Límites", q: "El límite de una constante $k$ es:", o: ["0", "$k$", "1", "$x$"], a: 1, h: "El límite de un número fijo no cambia." },
+            { c: "Límites", q: "$\\lim_{x \\to 0} \\frac{x^2 + 3x}{x}$ es:", o: ["0", "3", "$\\infty$", "1"], a: 1, h: "Divida por $x$: $x + 3$. Evaluando en 0 da 3." },
+            { c: "Límites", q: "Un límite da $\\frac{0}{0}$. Esto se llama:", o: ["Error", "Indeterminación", "Solución", "Vacío"], a: 1, h: "Requiere procesos algebraicos para resolverse." },
+            { c: "Límites", q: "$\\lim_{x \\to 4} \\sqrt{x}$:", o: ["2", "4", "16", "0"], a: 0, h: "$\\sqrt{4} = 2$." },
+            { c: "Límites", q: "Límites laterales: Si el límite por izquierda y derecha son distintos:", o: ["El límite es 0", "El límite no existe", "Se suman", "Es infinito"], a: 1, h: "Para existir, ambos deben ser iguales." },
+            { c: "Límites", q: "$\\lim_{x \\to \infty} \\frac{3x^2}{x^2 + 1}$:", o: ["0", "1", "3", "$\\infty$"], a: 2, h: "Grados iguales, se dividen coeficientes principales: $3/1 = 3$." },
+            { c: "Límites", q: "¿Qué indica un límite al infinito?", o: ["El valor inicial", "El comportamiento a largo plazo", "El área", "La pendiente"], a: 1, h: "Hacia dónde va la función cuando $x$ es muy grande." },
+
+            // --- TRIÁNGULO DE PASCAL Y BINOMIOS (21-30) ---
+            { c: "Pascal", q: "¿Para qué sirve el Triángulo de Pascal?", o: ["Sumar fracciones", "Hallar coeficientes de un binomio", "Calcular áreas", "Resolver derivadas"], a: 1, h: "Da los números que acompañan a los términos de $(a+b)^n$." },
+            { c: "Pascal", q: "Coeficientes para $(a+b)^2$:", o: ["1, 1", "1, 2, 1", "1, 3, 3, 1", "2, 2"], a: 1, h: "Fila 2: $1, 2, 1$." },
+            { c: "Pascal", q: "Coeficientes para $(a+b)^3$:", o: ["1, 2, 1", "1, 4, 6, 4, 1", "1, 3, 3, 1", "3, 3"], a: 2, h: "Fila 3: $1, 3, 3, 1$." },
+            { c: "Pascal", q: "En $(a+b)^n$, ¿cuántos términos tiene el desarrollo?", o: ["$n$", "$n-1$", "$n+1$", "$2n$"], a: 2, h: "Siempre hay un término más que el exponente." },
+            { c: "Pascal", q: "Desarrollo de $(x+1)^2$:", o: ["$x^2+1$", "$x^2+x+1$", "$x^2+2x+1$", "$2x+1$"], a: 2, h: "$1x^2 + 2x(1) + 1^2$." },
+            { c: "Pascal", q: "¿Cómo se obtiene un número en el triángulo?", o: ["Multiplicando", "Sumando los dos superiores", "Restando", "Al azar"], a: 1, h: "Cada número es la suma de los dos que están justo encima." },
+            { c: "Pascal", q: "Primer y último coeficiente de cualquier fila:", o: ["0", "Depende de $n$", "Siempre 1", "Siempre 2"], a: 2, h: "Todas las filas empiezan y terminan en 1." },
+            { c: "Pascal", q: "Tercer término de $(x+y)^4$ (Coeficientes: 1, 4, 6, 4, 1):", o: ["$4x^3y$", "$6x^2y^2$", "$4xy^3$", "$x^4$"], a: 1, h: "El tercer coeficiente es 6." },
+            { c: "Pascal", q: "¿Qué sucede con los exponentes de 'a' en $(a+b)^n$?", o: ["Aumentan", "Disminuyen", "Son constantes", "No existen"], a: 1, h: "Empiezan en $n$ y bajan hasta 0." },
+            { c: "Pascal", q: "Suma de la fila 3 (1, 3, 3, 1):", o: ["6", "8", "7", "9"], a: 1, h: "La suma de una fila es $2^n$. Para $n=3$, $2^3 = 8$." },
+
+            // --- FUNCIONES COMPUESTAS (31-40) ---
+            { c: "Funciones", q: "Si $f(x)=2x$ y $g(x)=x+1$, halle $(f \\circ g)(x)$:", o: ["$2x+1$", "$2x+2$", "$2x^2+1$", "$x+2$"], a: 1, h: "$f(g(x)) = f(x+1) = 2(x+1) = 2x+2$." },
+            { c: "Funciones", q: "Si $f(x)=x^2$ y $g(x)=3$, $(f \\circ g)(x)$ es:", o: ["$3x^2$", "6", "9", "$x^2+3$"], a: 2, h: "$f(3) = 3^2 = 9$." },
+            { c: "Funciones", q: "¿Qué significa $(g \\circ f)(x)$?", o: ["Multiplicar $g$ por $f$", "Meter la función $f$ dentro de $g$", "Dividir $g$ para $f$", "Sumarlas"], a: 1, h: "Es la composición: evaluar $g$ en el resultado de $f$." },
+            { c: "Funciones", q: "Si $f(x)=x-5$, ¿cuál es su función inversa $f^{-1}(x)$?", o: ["$x+5$", "$5-x$", "$-x+5$", "$1/(x-5)$"], a: 0, h: "Se despeja $x$: $y=x-5 \\rightarrow y+5=x$." },
+            { c: "Funciones", q: "Inversa de $f(x)=4x$:", o: ["$x-4$", "$4/x$", "$x/4$", "$-4x$"], a: 2, h: "Dividir para 4." },
+            { c: "Funciones", q: "¿Cuál es la inversa de la inversa?", o: ["Cero", "La función original $f$", "$-f$", "$1/f$"], a: 1, h: "Regresas al punto de partida." },
+            { c: "Funciones", q: "Si $(f \\circ g)(x) = x$, entonces:", o: ["$f$ y $g$ son iguales", "$g$ es la inversa de $f$", "$f$ es cero", "No significa nada"], a: 1, h: "La composición de una función con su inversa es la función identidad $x$." },
+            { c: "Funciones", q: "Evalúe $(f \\circ g)(2)$ si $f(x)=x+3$ y $g(x)=x^2$:", o: ["5", "7", "25", "4"], a: 1, h: "$g(2)=4 \\rightarrow f(4)=4+3=7$." },
+            { c: "Funciones", q: "Composición $f(g(x))$ donde $g(x)$ es constante $k$:", o: ["$x$", "$k$", "$f(k)$", "$0$"], a: 2, h: "El resultado siempre será el valor de $f$ evaluado en esa constante." },
+            { c: "Funciones", q: "Teoría: ¿Toda función tiene inversa?", o: ["Sí, siempre", "Solo si es biyectiva (uno a uno)", "Solo si es lineal", "No, nunca"], a: 1, h: "Debe ser uno a uno para poder regresar al valor original sin ambigüedad." },
+
+            // --- DERIVADAS (41-50) ---
+            { c: "Derivadas", q: "Derivada de sumas: $f(x) = x^2 + x$:", o: ["$2x$", "$2x+1$", "$x+1$", "$x^2$"], a: 1, h: "Se derivan por separado: $2x$ y $1$." },
+            { c: "Derivadas", q: "Derivada de $f(x) = 5x - 10$:", o: ["5", "$5x$", "0", "-10"], a: 0, h: "La derivada de $5x$ es 5 y la de $-10$ es 0." },
+            { c: "Derivadas", q: "Derivada de una constante $C$:", o: ["1", "$C$", "0", "$x$"], a: 2, h: "Regra básica: las constantes no cambian, su derivada es 0." },
+            { c: "Derivadas", q: "Derivada de $f(x) = x^3$:", o: ["$x^2$", "$3x$", "$3x^2$", "$2x^3$"], a: 2, h: "Baja el exponente y se le resta uno: $3x^{3-1}$." },
+            { c: "Derivadas", q: "Derivada de $f(x) = 2x^2 - 4x + 7$:", o: ["$4x-4$", "$2x-4$", "$4x+7$", "$x-4$"], a: 0, h: "$2(2x) - 4(1) + 0 = 4x-4$." },
+            { c: "Derivadas", q: "Definición geométrica de la derivada:", o: ["Área total", "Pendiente de la recta tangente", "Punto medio", "Concavidad"], a: 1, h: "Mide la inclinación de la curva en un punto exacto." },
+            { c: "Derivadas", q: "Si la derivada es positiva en un punto:", o: ["La función decrece", "La función es constante", "La función crece", "Es un máximo"], a: 2, h: "Pendiente positiva significa subida." },
+            { c: "Derivadas", q: "Derivada de $f(x) = \\frac{x}{2}$:", o: ["$2$", "$1/2$", "$x$", "$0$"], a: 1, h: "Es lo mismo que $\\frac{1}{2}x$, cuya derivada es $1/2$." },
+            { c: "Derivadas", q: "Calcule $f'(1)$ si $f(x) = 3x^2$:", o: ["3", "6", "1", "9"], a: 1, h: "$f'(x)=6x$. Evaluando en 1: $6(1)=6$." },
+            { c: "Derivadas", q: "Símbolo común para la derivada de $y$:", o: ["$y^2$", "$y'$", "$\\sqrt{y}$", "$\\Delta y$"], a: 1, h: "Se lee 'y prima'." }
+        ];
+
+        let index = 0;
+        let score = 0;
+        let errors = 0;
+        let active = true;
+
+        function render() {
+            active = true;
+            const item = bank[index];
+            
+            // Progress
+            const progress = ((index + 1) / bank.length) * 100;
+            document.getElementById('progress-fill').style.width = progress + '%';
+            
+            // Text
+            document.getElementById('category-tag').innerText = item.c;
+            document.getElementById('question-text').innerHTML = `${index + 1}. ${item.q}`;
+            
+            // Options
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            item.o.forEach((opt, i) => {
+                const div = document.createElement('div');
+                div.className = "option-card p-4 rounded-xl flex items-center";
+                div.innerHTML = `
+                    <span class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold mr-4">${String.fromCharCode(65+i)}</span>
+                    <span class="text-gray-700 font-medium">${opt}</span>
+                `;
+                div.onclick = () => check(i, div);
+                container.appendChild(div);
+            });
+
+            document.getElementById('feedback').classList.add('hidden');
+            document.getElementById('btn-next').classList.add('hidden');
+            
+            if (window.renderMathInElement) {
+                renderMathInElement(document.body, { delimiters: [{left: "$$", right: "$$", display: true}, {left: "$", right: "$", display: false}] });
+            }
+        }
+
+        function check(idx, el) {
+            if (!active) return;
+            active = false;
+
+            const item = bank[index];
+            const feedback = document.getElementById('feedback');
+            const cards = document.querySelectorAll('.option-card');
+
+            cards.forEach(c => c.classList.add('disabled'));
+
+            if (idx === item.a) {
+                score++;
+                el.classList.add('selected-correct');
+                feedback.className = "p-4 rounded-xl mb-6 bg-green-50 text-green-700 block border border-green-200";
+                feedback.innerHTML = `<strong>¡Correcto!</strong> ${item.h}`;
+            } else {
+                errors++;
+                el.classList.add('selected-incorrect');
+                cards[item.a].classList.add('selected-correct');
+                feedback.className = "p-4 rounded-xl mb-6 bg-red-50 text-red-700 block border border-red-200";
+                feedback.innerHTML = `<strong>Incorrecto.</strong> ${item.h}`;
+            }
+
+            document.getElementById('score-val').innerText = score;
+            document.getElementById('error-val').innerText = errors;
+            document.getElementById('btn-next').classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            index++;
+            if (index < bank.length) {
+                render();
+            } else {
+                finish();
+            }
+        }
+
+        function finish() {
+            document.getElementById('quiz-box').classList.add('hidden');
+            document.getElementById('results-box').classList.remove('hidden');
+            const percent = Math.round((score / bank.length) * 100);
+            document.getElementById('final-percent').innerText = percent + "%";
+            
+            const status = document.getElementById('final-status');
+            if (percent >= 70) {
+                status.innerHTML = "¡Felicidades! Tienes un dominio sólido para el examen supletorio.<br>Sigue repasando las derivadas complejas.";
+            } else {
+                status.innerHTML = "Necesitas repasar más. El examen requiere al menos 7/10 para aprobar.<br>¡Vuelve a intentarlo!";
+            }
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>
